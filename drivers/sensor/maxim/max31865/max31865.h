@@ -104,8 +104,27 @@ struct max31865_config {
 /* Bit manipulation macros */
 #define TESTBIT(data, pos) ((0u == (data & BIT(pos))) ? 0u : 1u)
 
+/* Decoded temperatures are q31 values in the range of +/- 2^shift degrees Celsius */
+#define MAX31865_TEMP_SHIFT 12
+
+/**
+ * Encoded sample produced by the read and decode API. It carries the resistor
+ * values from the devicetree, so the decoder can convert it without the device.
+ */
+struct max31865_encoded_data {
+	uint64_t timestamp;
+	uint16_t rtd;
+	uint16_t resistance_reference;
+	uint16_t resistance_at_zero;
+};
+
 int max31865_read_rtd(const struct device *dev, uint16_t *rtd);
 double max31865_rtd_to_temperature(uint16_t rtd, uint16_t resistance_reference,
 				   uint16_t resistance_at_zero);
+
+#ifdef CONFIG_SENSOR_ASYNC_API
+void max31865_submit(const struct device *dev, struct rtio_iodev_sqe *iodev_sqe);
+int max31865_get_decoder(const struct device *dev, const struct sensor_decoder_api **decoder);
+#endif
 
 #endif

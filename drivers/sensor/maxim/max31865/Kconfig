@@ -8,6 +8,7 @@ config MAX31865
 	default y
 	depends on DT_HAS_MAXIM_MAX31865_ENABLED
 	select SPI
+	select RTIO_WORKQ if SENSOR_ASYNC_API
 	help
 	  Enable the driver for Maxim MAX31865 SPI Temperature Sensors.
 
