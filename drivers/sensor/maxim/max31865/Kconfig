@@ -22,3 +22,12 @@ config SENSOR_MAX31865_DRDY
 	  Wait for the converter to pull DRDY low once a conversion result is
 	  ready, instead of waiting out the conversion time the datasheet gives.
 	  Needs drdy-gpios on the node.
+
+config SENSOR_MAX31865_EMUL
+	bool "Emulator for the MAX31865"
+	default y
+	depends on MAX31865
+	depends on EMUL
+	help
+	  Enable the SPI emulator for the MAX31865, so the driver can be tested
+	  without hardware.
