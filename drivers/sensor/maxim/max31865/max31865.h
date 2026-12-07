@@ -104,6 +104,9 @@ struct max31865_config {
 /* Bit manipulation macros */
 #define TESTBIT(data, pos) ((0u == (data & BIT(pos))) ? 0u : 1u)
 
+/* Largest RTD ADC code (15 bit) */
+#define MAX31865_RTD_CODE_MAX 0x7FFF
+
 /* Decoded temperatures are q31 values in the range of +/- 2^shift degrees Celsius */
 #define MAX31865_TEMP_SHIFT 12
 
