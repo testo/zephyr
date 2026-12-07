@@ -18,7 +18,6 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/util_macro.h>
 #include <zephyr/sys/byteorder.h>
-LOG_MODULE_REGISTER(MAX31865, CONFIG_SENSOR_LOG_LEVEL);
 
 #define MAX31865_FAULT_HIGH_THRESHOLD BIT(7)
 #define MAX31865_FAULT_LOW_THRESHOLD  BIT(6)
@@ -73,15 +72,11 @@ LOG_MODULE_REGISTER(MAX31865, CONFIG_SENSOR_LOG_LEVEL);
 #define RTD_A (RTD_A_ITS90)
 #define RTD_B (RTD_B_ITS90)
 
-/*
- * For under zero, taken from
- * https://www.analog.com/media/en/technical-documentation/application-notes/AN709_0.pdf
- */
-static const double RTD_C[6] = {-242.02, 2.2228, 2.5859e-3, 4.8260e-6, 2.8183e-8, 1.5243e-10};
-
 struct max31865_data {
 	double temperature;
 	uint8_t config_control_bits;
+	/* Serialises conversions and configuration changes */
+	struct k_mutex lock;
 #ifdef CONFIG_SENSOR_MAX31865_DRDY
 	struct gpio_callback drdy_cb;
 	struct k_sem drdy_sem;
@@ -108,5 +103,9 @@ struct max31865_config {
 
 /* Bit manipulation macros */
 #define TESTBIT(data, pos) ((0u == (data & BIT(pos))) ? 0u : 1u)
+
+int max31865_read_rtd(const struct device *dev, uint16_t *rtd);
+double max31865_rtd_to_temperature(uint16_t rtd, uint16_t resistance_reference,
+				   uint16_t resistance_at_zero);
 
 #endif
