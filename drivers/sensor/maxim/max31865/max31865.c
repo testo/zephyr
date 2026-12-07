@@ -466,6 +466,10 @@ static DEVICE_API(sensor, max31865_api_funcs) = {
 	.sample_fetch = max31865_sample_fetch,
 	.channel_get = max31865_channel_get,
 	.attr_set = max31865_attr_set,
+#ifdef CONFIG_SENSOR_ASYNC_API
+	.submit = max31865_submit,
+	.get_decoder = max31865_get_decoder,
+#endif
 };
 
 #define MAX31865_DEFINE(inst)                                                                      \
