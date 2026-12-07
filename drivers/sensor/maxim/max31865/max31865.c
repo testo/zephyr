@@ -5,6 +5,8 @@
  */
 #include "max31865.h"
 
+LOG_MODULE_REGISTER(MAX31865, CONFIG_SENSOR_LOG_LEVEL);
+
 static int max31865_spi_write(const struct device *dev, uint8_t reg, uint8_t *data, size_t len)
 {
 	const struct max31865_config *cfg = dev->config;
@@ -74,6 +76,12 @@ static int set_threshold_values(const struct device *dev)
 	}
 	return err;
 }
+
+/*
+ * For under zero, taken from
+ * https://www.analog.com/media/en/technical-documentation/application-notes/AN709_0.pdf
+ */
+static const double RTD_C[6] = {-242.02, 2.2228, 2.5859e-3, 4.8260e-6, 2.8183e-8, 1.5243e-10};
 
 /**
  * Apply the Callendar-Van Dusen equation to convert the RTD resistance
@@ -245,14 +253,7 @@ static int max31865_convert(const struct device *dev)
 	return err;
 }
 
-/**
- * @brief Get temperature value in oC for device
- *
- * @param device device instance
- * @param temperature measured temperature
- * @return 0 if successful, or negative error code
- */
-static int max31865_get_temperature(const struct device *dev)
+static int max31865_read_rtd_unlocked(const struct device *dev, uint16_t *rtd)
 {
 	union read_reg_u {
 		uint8_t u8[2];
@@ -286,16 +287,45 @@ static int max31865_get_temperature(const struct device *dev)
 		return -EIO;
 	}
 
-	const struct max31865_config *config = dev->config;
-	struct max31865_data *data = dev->data;
+	*rtd = read_reg.u16 >> 1;
+	return 0;
+}
 
-	read_reg.u16 = read_reg.u16 >> 1;
-	double resistance = (double)read_reg.u16;
+/**
+ * @brief Run a conversion and read the RTD ADC code
+ *
+ * @param dev device instance
+ * @param rtd 15-bit RTD ADC code
+ * @return 0 if successful, -EIO on a fault or bus error, or another negative error code
+ */
+int max31865_read_rtd(const struct device *dev, uint16_t *rtd)
+{
+	struct max31865_data *data = dev->data;
+	int err;
+
+	k_mutex_lock(&data->lock, K_FOREVER);
+	err = max31865_read_rtd_unlocked(dev, rtd);
+	k_mutex_unlock(&data->lock);
+
+	return err;
+}
+
+/**
+ * @brief Convert an RTD ADC code to a temperature in degrees Celsius
+ *
+ * @param rtd 15-bit RTD ADC code
+ * @param resistance_reference reference resistor in ohms
+ * @param resistance_at_zero RTD resistance at 0 degrees Celsius in ohms
+ * @return temperature in degrees Celsius
+ */
+double max31865_rtd_to_temperature(uint16_t rtd, uint16_t resistance_reference,
+				   uint16_t resistance_at_zero)
+{
+	double resistance = (double)rtd;
 
 	resistance /= 32768;
-	resistance *= config->resistance_reference;
-	data->temperature = calculate_temperature(resistance, config->resistance_at_zero);
-	return 0;
+	resistance *= resistance_reference;
+	return calculate_temperature(resistance, resistance_at_zero);
 }
 
 #ifdef CONFIG_SENSOR_MAX31865_DRDY
@@ -346,6 +376,8 @@ static int max31865_init(const struct device *dev)
 	}
 	struct max31865_data *data = dev->data;
 
+	k_mutex_init(&data->lock);
+
 #ifdef CONFIG_SENSOR_MAX31865_DRDY
 	int err = max31865_init_drdy(dev);
 
@@ -375,11 +407,24 @@ static int max31865_init(const struct device *dev)
 
 static int max31865_sample_fetch(const struct device *dev, enum sensor_channel chan)
 {
+	const struct max31865_config *config = dev->config;
+	struct max31865_data *data = dev->data;
+	uint16_t rtd;
+	int err;
+
 	if (chan != SENSOR_CHAN_ALL && chan != SENSOR_CHAN_AMBIENT_TEMP) {
 		LOG_ERR("Invalid channel provided");
 		return -ENOTSUP;
 	}
-	return max31865_get_temperature(dev);
+
+	err = max31865_read_rtd(dev, &rtd);
+	if (err < 0) {
+		return err;
+	}
+
+	data->temperature = max31865_rtd_to_temperature(rtd, config->resistance_reference,
+							config->resistance_at_zero);
+	return 0;
 }
 
 static int max31865_channel_get(const struct device *dev, enum sensor_channel chan,
@@ -398,6 +443,9 @@ static int max31865_channel_get(const struct device *dev, enum sensor_channel ch
 static int max31865_attr_set(const struct device *dev, enum sensor_channel chan,
 			     enum sensor_attribute attr, const struct sensor_value *val)
 {
+	struct max31865_data *data = dev->data;
+	int err;
+
 	if (chan != SENSOR_CHAN_ALL && chan != SENSOR_CHAN_AMBIENT_TEMP) {
 		LOG_ERR("Invalid channel provided");
 		return -ENOTSUP;
@@ -405,7 +453,10 @@ static int max31865_attr_set(const struct device *dev, enum sensor_channel chan,
 
 	switch (attr) {
 	case SENSOR_ATTR_MAX31865_THREE_WIRE:
-		return max31865_set_three_wire(dev, val->val1);
+		k_mutex_lock(&data->lock, K_FOREVER);
+		err = max31865_set_three_wire(dev, val->val1);
+		k_mutex_unlock(&data->lock);
+		return err;
 	default:
 		return -ENOTSUP;
 	}
