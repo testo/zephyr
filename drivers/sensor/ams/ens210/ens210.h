@@ -174,6 +174,7 @@ struct ens210_config {
 	struct i2c_dt_spec i2c;
 };
 
+int ens210_check_crc(const struct ens210_value_data *data);
 int ens210_check_value(const struct ens210_value_data *data);
 void ens210_convert(const struct ens210_value_data *temp,
 			const struct ens210_value_data *humidity,
