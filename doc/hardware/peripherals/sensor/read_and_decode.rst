@@ -89,6 +89,48 @@ channels:
 .. literalinclude:: multiple_temp_polling.c
    :language: c
 
+Measurement Status
+******************
+
+Decoded data carries only values. A sensor that reports whether a value can be
+trusted, for example with a data valid bit, a range flag or a fault bit, passes
+this on through its decoder as a bitmask of :c:enum:`sensor_status` flags per
+frame of a channel.
+
+* :c:func:`sensor_decoder_get_buffer_status` combines the status of all frames
+  of a channel. Use it if one answer for the whole buffer is sufficient.
+* :c:func:`sensor_decoder_get_status` reports the status frame by frame. Its
+  frame iterator works like the one of the decode function, so an application
+  advances both in step to pair every value with its status.
+
+.. code-block:: c
+
+   struct sensor_chan_spec temp_chan = {SENSOR_CHAN_AMBIENT_TEMP, 0};
+   uint32_t status;
+
+   rc = sensor_decoder_get_buffer_status(decoder, buf, temp_chan, &status);
+   if (rc == 0 && (status & SENSOR_STATUS_INVALID) != 0) {
+           /* Discard the temperature values of this buffer */
+   }
+
+The following rules apply:
+
+* The status is optional for a decoder. Both functions return ``-ENOTSUP`` if
+  the decoder does not report one. This means that the status is unknown, not
+  that the values are valid.
+* A frame with a status is still decoded. The application has to check for
+  :c:enumerator:`SENSOR_STATUS_INVALID` before it uses the value.
+* :c:enumerator:`SENSOR_STATUS_NOT_READY` and
+  :c:enumerator:`SENSOR_STATUS_FAULT` are always reported together with
+  :c:enumerator:`SENSOR_STATUS_INVALID`. The range flags
+  :c:enumerator:`SENSOR_STATUS_UNDERRANGE` and
+  :c:enumerator:`SENSOR_STATUS_OVERRANGE` on their own mean that the value is
+  clamped at the range limit but usable.
+* Communication errors are not a measurement status. They stay a negative
+  result of the read.
+* Driver specific conditions use the bits from
+  :c:enumerator:`SENSOR_STATUS_PRIV_START` upwards.
+
 Streaming
 *********
 

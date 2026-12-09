@@ -473,6 +473,12 @@ Other notable changes
     the variant ID register, including the BME690 compensation and the high-range gas
     measurement of both parts.
 
+  * Decoders of the read and decode API can report a measurement status for each frame of a
+    channel, such as a value that must not be used, a value clamped at a range limit, a
+    conversion that is not available yet, or a fault reported by the sensor. Applications read it
+    with :c:func:`sensor_decoder_get_status` or :c:func:`sensor_decoder_get_buffer_status`, see
+    :ref:`sensor-read-and-decode`. The sensor shell prints a status that is not OK.
+
 ..
   Any more descriptive subsystem or driver changes. Do you really want to write
   a paragraph or is it enough to link to the documentation of the change?
