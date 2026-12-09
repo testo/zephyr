@@ -789,6 +789,13 @@ Sensor
   :c:enumerator:`SENSOR_CHAN_GAS_RES` values on boards with a BME688, such as Thingy:53, differ
   from earlier releases.
 
+* :dtcompatible:`ams,ens210`: a read with the read and decode API no longer fails with ``-EIO``
+  if the sensor has no valid conversion yet. The read succeeds and the decoder reports the frame
+  with :c:enumerator:`SENSOR_STATUS_NOT_READY` and :c:enumerator:`SENSOR_STATUS_INVALID`.
+  Applications must check the status with :c:func:`sensor_decoder_get_status` or
+  :c:func:`sensor_decoder_get_buffer_status` before they use a decoded value. A CRC mismatch
+  still fails the read, and :c:func:`sensor_sample_fetch` is unchanged.
+
 Serial
 ======
 

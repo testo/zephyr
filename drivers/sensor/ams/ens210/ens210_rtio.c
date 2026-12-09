@@ -123,12 +123,16 @@ static void ens210_complete_cb_cont(struct rtio *r,
 		}
 	}
 
-	if (temp_valid && ens210_check_value(&raw[0]) < 0) {
+	/*
+	 * Only a CRC mismatch fails the read. A conversion that is not valid yet is passed on
+	 * and reported by the decoder as measurement status.
+	 */
+	if (temp_valid && ens210_check_crc(&raw[0]) < 0) {
 		ens210_finish_err(data, -EIO);
 		return;
 	}
 
-	if (hum_valid && ens210_check_value(&raw[1]) < 0) {
+	if (hum_valid && ens210_check_crc(&raw[1]) < 0) {
 		ens210_finish_err(data, -EIO);
 		return;
 	}
@@ -202,11 +206,16 @@ static void ens210_complete_cb_ss(struct rtio *r, const struct rtio_sqe *sqe,
 		}
 	}
 
-	if (temp_valid && ens210_check_value(&raw[0]) < 0) {
+	/*
+	 * Only a CRC mismatch fails the read. A conversion that is not valid yet is passed on
+	 * and reported by the decoder as measurement status.
+	 */
+	if (temp_valid && ens210_check_crc(&raw[0]) < 0) {
 		ens210_finish_err(data, -EIO);
 		return;
 	}
-	if (hum_valid && ens210_check_value(&raw[1]) < 0) {
+
+	if (hum_valid && ens210_check_crc(&raw[1]) < 0) {
 		ens210_finish_err(data, -EIO);
 		return;
 	}
@@ -451,10 +460,43 @@ static int ens210_decoder_decode(const uint8_t *buffer,
 	return 1;
 }
 
+static int ens210_decoder_get_status(const uint8_t *buffer, struct sensor_chan_spec chan_spec,
+				     uint32_t *fit, uint16_t max_count, uint32_t *status_out)
+{
+	const struct ens210_encoded_data *edata = (const struct ens210_encoded_data *)buffer;
+	const struct ens210_value_data *value;
+
+	if ((max_count == 0U) || (*fit != 0U)) {
+		return 0;
+	}
+	if (chan_spec.chan_idx != 0) {
+		return -EINVAL;
+	}
+
+	switch (chan_spec.chan_type) {
+	case SENSOR_CHAN_AMBIENT_TEMP:
+		value = &edata->temp;
+		break;
+	case SENSOR_CHAN_HUMIDITY:
+		value = &edata->humidity;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	/* The valid bit is cleared as long as no conversion has completed */
+	status_out[0] =
+		value->valid ? SENSOR_STATUS_OK : (SENSOR_STATUS_NOT_READY | SENSOR_STATUS_INVALID);
+
+	*fit = 1;
+	return 1;
+}
+
 SENSOR_DECODER_API_DT_DEFINE() = {
 	.get_frame_count = ens210_decoder_get_frame_count,
 	.get_size_info = ens210_decoder_get_size_info,
 	.decode = ens210_decoder_decode,
+	.get_status = ens210_decoder_get_status,
 };
 
 int ens210_get_decoder(const struct device *dev,

@@ -39,24 +39,28 @@ static uint32_t ens210_crc7(uint32_t bitstream)
 }
 #endif /* CONFIG_ENS210_CRC_CHECK */
 
+int ens210_check_crc(const struct ens210_value_data *data)
+{
+#ifdef CONFIG_ENS210_CRC_CHECK
+	uint32_t bitstream = data->val | (data->valid << (sizeof(data->val) * 8));
+
+	if (ens210_crc7(bitstream) != data->crc7) {
+		return -EIO;
+	}
+#else
+	ARG_UNUSED(data);
+#endif
+
+	return 0;
+}
+
 int ens210_check_value(const struct ens210_value_data *data)
 {
-	uint32_t valid;
-
 	if (!data->valid) {
 		return -EIO;
 	}
 
-#ifdef CONFIG_ENS210_CRC_CHECK
-	valid = data->val | (data->valid << (sizeof(data->val) * 8));
-	if (ens210_crc7(valid) != data->crc7) {
-		return -EIO;
-	}
-#else
-	ARG_UNUSED(valid);
-#endif
-
-	return 0;
+	return ens210_check_crc(data);
 }
 
 void ens210_convert(const struct ens210_value_data *temp,
