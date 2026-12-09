@@ -604,6 +604,39 @@ static inline bool sensor_chan_spec_eq(struct sensor_chan_spec chan_spec0,
 }
 
 /**
+ * @brief Measurement status flags reported by sensor_decoder_api::get_status
+ *
+ * The flags describe the condition of a decoded frame as reported by the sensor hardware. They
+ * form a bitmask, as several conditions may apply to the same frame. A value without any flag
+ * set (@ref SENSOR_STATUS_OK) means that the sensor reported no condition for the frame.
+ *
+ * Communication errors are not measurement conditions. They are reported as a negative result
+ * of the read operation.
+ */
+enum sensor_status {
+	/** No condition reported, the value can be used */
+	SENSOR_STATUS_OK = 0,
+	/** The value must not be used */
+	SENSOR_STATUS_INVALID = BIT(0),
+	/** The measured quantity is below the measurement range, the value is clamped */
+	SENSOR_STATUS_UNDERRANGE = BIT(1),
+	/** The measured quantity is above the measurement range, the value is clamped */
+	SENSOR_STATUS_OVERRANGE = BIT(2),
+	/**
+	 * No valid conversion is available yet, for example during warm-up. Always reported
+	 * together with @ref SENSOR_STATUS_INVALID.
+	 */
+	SENSOR_STATUS_NOT_READY = BIT(3),
+	/**
+	 * The sensor reported a fault, for example an open or shorted sensing element or a
+	 * failed self-test. Always reported together with @ref SENSOR_STATUS_INVALID.
+	 */
+	SENSOR_STATUS_FAULT = BIT(4),
+	/** First bit available for driver specific status flags */
+	SENSOR_STATUS_PRIV_START = BIT(16),
+};
+
+/**
  * @brief Decodes a single raw data buffer
  *
  * Data buffers are provided on the @ref rtio context that's supplied to
@@ -673,7 +706,103 @@ struct sensor_decoder_api {
 	 * @return Whether the trigger is present in the buffer
 	 */
 	bool (*has_trigger)(const uint8_t *buffer, enum sensor_trigger_type trigger);
+
+	/**
+	 * @brief Get the measurement status of up to @p max_count frames specified by
+	 * @p chan_spec from the @p buffer
+	 *
+	 * This function is optional. Decoders of sensors that do not report any measurement
+	 * status leave it unset. Use sensor_decoder_get_status() to call it.
+	 *
+	 * The frame iterator works like the one of sensor_decoder_api::decode, but it is
+	 * independent of it. A frame that is reported here with
+	 * @ref SENSOR_STATUS_INVALID is still returned by sensor_decoder_api::decode.
+	 *
+	 * @param[in]     buffer      Buffer provided on the RTIO context
+	 * @param[in]     chan_spec   Channel specification to get the status of
+	 * @param[in,out] fit         Current frame iterator
+	 * @param[in]     max_count   Maximum number of frames to report
+	 * @param[out]    status_out  One bitmask of @ref sensor_status flags per frame
+	 *
+	 * @return Number of frames that were reported, 0 if no frames are left
+	 * @retval -EINVAL   Invalid parameters or unsupported channel
+	 * @retval -ENODATA  Requested data type not present in the frame
+	 */
+	int (*get_status)(const uint8_t *buffer, struct sensor_chan_spec chan_spec, uint32_t *fit,
+			  uint16_t max_count, uint32_t *status_out);
 };
+
+/**
+ * @brief Get the measurement status of up to @p max_count frames from a raw data buffer
+ *
+ * Calls sensor_decoder_api::get_status if the decoder implements it.
+ *
+ * @note A result of -ENOTSUP means that the status is unknown, not that the values are valid.
+ *
+ * @param[in]     decoder     The decoder of the sensor that produced the @p buffer
+ * @param[in]     buffer      Buffer provided on the RTIO context
+ * @param[in]     chan_spec   Channel specification to get the status of
+ * @param[in,out] fit         Current frame iterator
+ * @param[in]     max_count   Maximum number of frames to report
+ * @param[out]    status_out  One bitmask of @ref sensor_status flags per frame
+ *
+ * @return Number of frames that were reported, 0 if no frames are left
+ * @retval -ENOTSUP  The decoder does not report a measurement status
+ * @retval -errno    Other negative errno code returned by the decoder
+ */
+static inline int sensor_decoder_get_status(const struct sensor_decoder_api *decoder,
+					    const uint8_t *buffer,
+					    struct sensor_chan_spec chan_spec, uint32_t *fit,
+					    uint16_t max_count, uint32_t *status_out)
+{
+	if (decoder->get_status == NULL) {
+		return -ENOTSUP;
+	}
+
+	return decoder->get_status(buffer, chan_spec, fit, max_count, status_out);
+}
+
+/**
+ * @brief Get the combined measurement status of all frames of a channel in a raw data buffer
+ *
+ * Reports the bitwise OR of the status of every frame of @p chan_spec. Use this if one answer
+ * for the whole buffer is sufficient, and sensor_decoder_get_status() to tell the frames apart.
+ *
+ * @note A result of -ENOTSUP means that the status is unknown, not that the values are valid.
+ *
+ * @param[in]  decoder    The decoder of the sensor that produced the @p buffer
+ * @param[in]  buffer     Buffer provided on the RTIO context
+ * @param[in]  chan_spec  Channel specification to get the status of
+ * @param[out] status     Bitmask of @ref sensor_status flags, only valid on success
+ *
+ * @retval 0         On success
+ * @retval -ENOTSUP  The decoder does not report a measurement status
+ * @retval -errno    Other negative errno code returned by the decoder
+ */
+static inline int sensor_decoder_get_buffer_status(const struct sensor_decoder_api *decoder,
+						   const uint8_t *buffer,
+						   struct sensor_chan_spec chan_spec,
+						   uint32_t *status)
+{
+	uint32_t combined = SENSOR_STATUS_OK;
+	uint32_t frame_status;
+	uint32_t fit = 0;
+	int ret;
+
+	while (true) {
+		ret = sensor_decoder_get_status(decoder, buffer, chan_spec, &fit, 1, &frame_status);
+		if (ret <= 0) {
+			break;
+		}
+		combined |= frame_status;
+	}
+
+	if (ret == 0) {
+		*status = combined;
+	}
+
+	return ret;
+}
 
 /**
  * @brief Used for iterating over the data frames via the sensor_decoder_api.
