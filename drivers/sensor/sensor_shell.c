@@ -358,6 +358,30 @@ static int parse_sensor_value(const char *val_str, struct sensor_value *out)
 	return 0;
 }
 
+/* Print the measurement status of a channel, if the decoder reports a condition for it */
+static void sensor_shell_print_status(const struct shell *sh,
+				      const struct sensor_decoder_api *decoder, const uint8_t *buf,
+				      struct sensor_chan_spec ch)
+{
+	uint32_t status;
+
+	if (sensor_decoder_get_buffer_status(decoder, buf, ch, &status) != 0 ||
+	    status == SENSOR_STATUS_OK) {
+		/* Status unknown or no condition reported */
+		return;
+	}
+
+	shell_warn(sh, "channel type=%d(%s) index=%d status=0x%x%s%s%s%s%s", ch.chan_type,
+		   (ch.chan_type >= ARRAY_SIZE(sensor_channel_name))
+			   ? ""
+			   : sensor_channel_name[ch.chan_type],
+		   ch.chan_idx, status, (status & SENSOR_STATUS_INVALID) ? " invalid" : "",
+		   (status & SENSOR_STATUS_UNDERRANGE) ? " underrange" : "",
+		   (status & SENSOR_STATUS_OVERRANGE) ? " overrange" : "",
+		   (status & SENSOR_STATUS_NOT_READY) ? " not_ready" : "",
+		   (status & SENSOR_STATUS_FAULT) ? " fault" : "");
+}
+
 void sensor_shell_processing_callback(int result, uint8_t *buf, uint32_t buf_len,
 				      void *userdata)
 {
@@ -569,6 +593,7 @@ void sensor_shell_processing_callback(int result, uint8_t *buf, uint32_t buf_len
 					    PRIsensor_q31_data_arg(*data, 0));
 				}
 			}
+			sensor_shell_print_status(ctx->sh, decoder, buf, ch);
 			++ch.chan_idx;
 		}
 		ch.chan_idx = 0;
