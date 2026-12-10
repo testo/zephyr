@@ -75,8 +75,6 @@ static int set_threshold_values(const struct device *dev)
 	return err;
 }
 
-#ifdef CONFIG_NEWLIB_LIBC
-
 /**
  * Apply the Callendar-Van Dusen equation to convert the RTD resistance
  * to temperature:
@@ -99,30 +97,14 @@ static double calculate_temperature(double resistance, double resistance_0)
 	}
 	resistance /= resistance_0;
 	resistance *= 100.0;
-	temperature = RTD_C[0] + RTD_C[1] * resistance + RTD_C[2] * pow(resistance, 2) -
-		      RTD_C[3] * pow(resistance, 3) - RTD_C[4] * pow(resistance, 4) +
-		      RTD_C[5] * pow(resistance, 5);
+	temperature = RTD_C[5];
+	temperature = temperature * resistance - RTD_C[4];
+	temperature = temperature * resistance - RTD_C[3];
+	temperature = temperature * resistance + RTD_C[2];
+	temperature = temperature * resistance + RTD_C[1];
+	temperature = temperature * resistance + RTD_C[0];
 	return temperature;
 }
-
-#else
-
-/**
- * Apply a very good linear approximation of the Callendar-Van Dusen equation to convert the RTD
- * resistance to temperature:
- * @param resistance measured resistance
- * @param resistance_0 constant resistance at 0oC
- * @return calculated temperature
- */
-static double calculate_temperature(double resistance, double resistance_0)
-{
-	double temperature;
-
-	temperature = (resistance - resistance_0) / (resistance_0 * RTD_A);
-	return temperature;
-}
-
-#endif
 
 /**
  * @brief Enable/Disable Vbias for MAX31865
