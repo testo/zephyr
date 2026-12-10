@@ -58,10 +58,10 @@ LOG_MODULE_REGISTER(MAX31865, CONFIG_SENSOR_LOG_LEVEL);
  * the U.S. Industrial (American) standard.
  */
 
-#define RTD_A_ITS90	   3.9080e-3
+#define RTD_A_ITS90        3.9083e-3
 #define RTD_A_USINDUSTRIAL 3.9692e-3
 #define RTD_A_DIN43760	   3.9848e-3
-#define RTD_B_ITS90	   -5.870e-7
+#define RTD_B_ITS90        -5.775e-7
 #define RTD_B_USINDUSTRIAL -5.8495e-7
 #define RTD_B_DIN43760	   -5.8019e-7
 
