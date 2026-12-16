@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Testo SE & Co. KGaA
+# SPDX-License-Identifier: Apache-2.0
+
+config SENSOR_THERMOCOUPLE
+	bool "Thermocouple on an ADC channel"
+	default y
+	depends on DT_HAS_ZEPHYR_THERMOCOUPLE_ENABLED
+	select ADC
+	select REQUIRES_FULL_LIBC
+	select RTIO_WORKQ if SENSOR_ASYNC_API
+	help
+	  Enable the driver for thermocouples whose voltage is measured through
+	  an ADC channel, with cold junction compensation from another sensor.
+	  The conversion uses double precision floating point arithmetic.
