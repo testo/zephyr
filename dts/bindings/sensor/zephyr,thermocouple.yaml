@@ -1,0 +1,93 @@
+# Copyright (c) 2026 Testo SE & Co. KGaA
+# SPDX-License-Identifier: Apache-2.0
+
+title: Thermocouple on an ADC channel
+
+description: |
+  Thermocouple whose voltage is measured through an ADC channel. The cold
+  junction, where the thermocouple wires meet the copper of the circuit, is
+  compensated with the temperature of another sensor.
+
+  The driver converts between voltage and temperature with the reference
+  functions and the inverse functions of the NIST ITS-90 thermocouple
+  database, which are the reference functions of IEC 60584-1:
+
+  1. voltage of the cold junction temperature (reference function)
+  2. sum of this voltage and the measured thermocouple voltage
+  3. temperature of the sum (inverse function)
+
+  The inverse functions cover these temperatures, with an error of the
+  approximation of at most 0.06 degC:
+
+    type   degrees Celsius
+    b      250 to 1820
+    e      -200 to 1000
+    j      -210 to 1200
+    k      -200 to 1372
+    n      -200 to 1300
+    r      -50 to 1768
+    s      -50 to 1768
+    t      -200 to 400
+
+  A voltage outside of the range of the type is reported as an error.
+
+  The ADC channel has to measure small voltages of both signs: a type K
+  thermocouple gives about 41 uV per degC, and a negative voltage if the
+  measuring junction is colder than the cold junction. This usually needs a
+  differential channel with gain. Open circuit detection, for example with a
+  burn-out current, is a matter of the ADC channel configuration.
+
+compatible: "zephyr,thermocouple"
+
+include: sensor-device.yaml
+
+examples:
+  - |
+    /* Type K thermocouple, cold junction measured by a sensor next to it */
+    / {
+        thermocouple {
+            compatible = "zephyr,thermocouple";
+            io-channels = <&adc 0>;
+            thermocouple-type = "k";
+            cold-junction-sensor = <&temperature_sensor>;
+        };
+    };
+
+properties:
+  io-channels:
+    required: true
+    description: |
+      ADC channel measuring the thermocouple voltage.
+
+  thermocouple-type:
+    type: string
+    required: true
+    enum:
+      - "b"
+      - "e"
+      - "j"
+      - "k"
+      - "n"
+      - "r"
+      - "s"
+      - "t"
+    description: |
+      Letter of the thermocouple type according to IEC 60584-1.
+
+  cold-junction-sensor:
+    type: phandle
+    required: true
+    description: |
+      Sensor measuring the temperature of the cold junction.
+
+  cold-junction-channel:
+    type: string
+    default: "ambient-temp"
+    enum:
+      - "ambient-temp"
+      - "die-temp"
+    description: |
+      Sensor channel of cold-junction-sensor that holds the temperature of the
+      cold junction. The default is the channel of a separate temperature
+      sensor. Use die-temp for the internal temperature sensor of an ADC or
+      of a microcontroller that sits next to the cold junction.
