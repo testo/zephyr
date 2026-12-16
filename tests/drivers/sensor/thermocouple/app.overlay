@@ -1,0 +1,179 @@
+/*
+ * Copyright (c) 2026 Testo SE & Co. KGaA
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/adc/adc.h>
+
+/ {
+	cold_junction: cold-junction {
+		compatible = "zephyr,generic-emul-sensor";
+	};
+
+	thermocouple_b: thermocouple-b {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 0>;
+		thermocouple-type = "b";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_e: thermocouple-e {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 1>;
+		thermocouple-type = "e";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_j: thermocouple-j {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 2>;
+		thermocouple-type = "j";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_k: thermocouple-k {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 3>;
+		thermocouple-type = "k";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_n: thermocouple-n {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 4>;
+		thermocouple-type = "n";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_r: thermocouple-r {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 5>;
+		thermocouple-type = "r";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_s: thermocouple-s {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 6>;
+		thermocouple-type = "s";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	thermocouple_t: thermocouple-t {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 7>;
+		thermocouple-type = "t";
+		cold-junction-sensor = <&cold_junction>;
+	};
+
+	/* Cold junction measured by the die temperature channel of the sensor */
+	thermocouple_die: thermocouple-die {
+		compatible = "zephyr,thermocouple";
+		io-channels = <&adc0 8>;
+		thermocouple-type = "k";
+		cold-junction-sensor = <&cold_junction>;
+		cold-junction-channel = "die-temp";
+	};
+};
+
+/*
+ * Differential channels with 16 bit, gain 64 and a reference of 2048 mV:
+ * +-32 mV with 1000 / 1024 uV per code.
+ */
+&adc0 {
+	nchannels = <9>;
+	ref-internal-mv = <2048>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	channel@0 {
+		reg = <0>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <0>;
+		zephyr,input-negative = <1>;
+	};
+
+	channel@1 {
+		reg = <1>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <2>;
+		zephyr,input-negative = <3>;
+	};
+
+	channel@2 {
+		reg = <2>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <4>;
+		zephyr,input-negative = <5>;
+	};
+
+	channel@3 {
+		reg = <3>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <6>;
+		zephyr,input-negative = <7>;
+	};
+
+	channel@4 {
+		reg = <4>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <8>;
+		zephyr,input-negative = <9>;
+	};
+
+	channel@5 {
+		reg = <5>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <10>;
+		zephyr,input-negative = <11>;
+	};
+
+	channel@6 {
+		reg = <6>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <12>;
+		zephyr,input-negative = <13>;
+	};
+
+	channel@7 {
+		reg = <7>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <14>;
+		zephyr,input-negative = <15>;
+	};
+
+	channel@8 {
+		reg = <8>;
+		zephyr,gain = "ADC_GAIN_64";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <16>;
+		zephyr,input-positive = <16>;
+		zephyr,input-negative = <17>;
+	};
+};

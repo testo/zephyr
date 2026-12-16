@@ -160,3 +160,10 @@ test_nordic_nrf_vbat: test_nordic_nrf_vbat {
 	invert-voltage;
 	status = "okay";
 };
+
+test_zephyr_thermocouple: zephyr-thermocouple {
+	compatible = "zephyr,thermocouple";
+	io-channels = <&test_adc 0>;
+	thermocouple-type = "k";
+	cold-junction-sensor = <&test_seeed_grove_temperature>;
+};
